@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kino Aurich Belegung</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141012);--ink:light-dark(#1d1a1b,#f3eeee);--mut:light-dark(#6b6466,#a99fa1);--red:#a51e2b;--line:light-dark(#ece6e6,#2e2729);--seat:#f2b96b;--seat-free:light-dark(#f9e3c7,#3a2d22);--card:light-dark(#fff,#1c1719)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+header{background:var(--red);color:#fff;padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:24px}
+h1{font:800 clamp(30px,6vw,44px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 12px}
+.tag{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag strong{font-size:18px;font-weight:600;margin-right:4px}
+.nav{font:600 15px Inter,sans-serif;color:#fff;background:rgba(255,255,255,.16);border:0;border-radius:9px;min-height:40px;padding:0 14px;cursor:pointer}
+.nav:hover{background:rgba(255,255,255,.26)}
+.nav:disabled{opacity:.45;cursor:default}
+.akt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:14px}
+.stand{font-size:14px;opacity:.9}
+#akt{font:700 16px Archivo,sans-serif;color:var(--red);background:#fff;border:0;border-radius:10px;min-height:44px;padding:0 20px;cursor:pointer}
+#akt:hover{background:#ffe9e2}
+#akt:disabled{opacity:.7;cursor:default}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main{padding-block:24px 48px}
+.runde{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:20px;margin-bottom:20px}
+.kopf{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.kopf h2{font:700 20px/1.2 Archivo,sans-serif;margin:0}
+.fen{color:var(--mut);font-size:14px}
+.zahl{text-align:right}
+.zahl b{display:block;font:800 clamp(48px,11vw,72px)/1 Archivo,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.zahl span{color:var(--mut);font-size:14px;white-space:nowrap}
+.row{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:4px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0;padding-bottom:0}
+.zeit{font:700 18px Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.film{font-weight:600;line-height:1.3}
+.saal{color:var(--mut);font-size:14px}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.n b{font:800 22px Archivo,sans-serif}
+.n span{color:var(--mut);font-size:13px}
+.bar{grid-column:2/4;height:8px;border-radius:4px;background:var(--seat-free);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--seat);border-radius:4px;transition:width .4s}
+.leer,.fehler{color:var(--mut);padding-top:14px}
+.fehler{color:var(--red)}
+.laden{color:var(--mut);padding:28px 0}
+.hinweis{color:var(--mut);font-size:14px;margin-top:8px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="pad"><div class="wrap">
+  <h1>Saalbelegung</h1>
+  <div class="tag">
+    <strong id="datum"></strong>
+    <button class="nav" id="zurueck" type="button" aria-label="Vorheriger Tag">‹</button>
+    <button class="nav" id="heute" type="button">Heute</button>
+    <button class="nav" id="vor" type="button" aria-label="Nächster Tag">›</button>
+  </div>
+  <div class="akt">
+    <div class="stand" id="stand" role="status">Lade …</div>
+    <button id="akt" type="button">Aktualisieren</button>
+  </div>
+</div></header>
+<main class="pad"><div class="wrap">
+  <div id="runden"><div class="laden">Vorstellungen und Saalpläne werden geladen …</div></div>
+  <p class="hinweis">Live aus den Saalplänen bei kinoheld (Kino Aurich). Belegt = jeder Platz, der nicht frei ist. Die Seite lädt alle 2 Minuten automatisch neu, solange sie offen ist.</p>
+</div></main>
+
+<script>
+{
+const CINEMA = '2127';
+const GRAPHQL = 'https://next-live.kinoheld.de/graphql';
+const SEATS = 'https://www.kinoheld.de/ajax/getSeats';
+const TAGE = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const min = (h, m) => h * 60 + m;
+
+// Vorstellungsrunden je Wochentag (0 = Sonntag)
+function runden(wt) {
+  const saSo = wt === 0 || wt === 6;
+  return [
+    { name: 'Nachmittag', von: saSo ? min(13, 0) : min(15, 30), bis: min(18, 0) },
+    { name: 'Abend · 1. Runde', von: min(18, 30), bis: min(21, 0) },
+    { name: 'Abend · 2. Runde', von: min(21, 30), bis: min(23, 30), nurWE: true },
+  ];
+}
+
+const berlin = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const teile = d => Object.fromEntries(berlin.formatToParts(d).map(p => [p.type, p.value]));
+const heuteISO = () => { const t = teile(new Date()); return `${t.year}-${t.month}-${t.day}`; };
+const plusTage = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const wochentag = iso => new Date(iso + 'T12:00:00Z').getUTCDay();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => n.toLocaleString('de-DE');
+const $ = id => document.getElementById(id);
+
+let tag = heuteISO(), laeuft = 0;
+
+async function shows(iso) {
+  const query = 'query($c: ID, $d: [Date!]) { shows(cinemaId: $c, dates: $d) { data { name beginning urlSlug auditorium { name } } } }';
+  const r = await fetch(GRAPHQL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, variables: { c: CINEMA, d: [iso] } }) });
+  if (!r.ok) throw new Error('Programm nicht erreichbar (' + r.status + ')');
+  const j = await r.json();
+  if (!j.data || !j.data.shows) throw new Error('Programm konnte nicht gelesen werden');
+  return j.data.shows.data;
+}
+
+async function sitze(slug) {
+  const f = new FormData();
+  f.append('cid', CINEMA); f.append('showId', slug); f.append('mode', 'widget');
+  const r = await fetch(SEATS, { method: 'POST', body: f });
+  if (!r.ok) throw new Error('Saalplan nicht erreichbar');
+  const seats = Object.values((await r.json()).seats || {});
+  return { belegt: seats.filter(s => s.status !== 'sf').length, plaetze: seats.length };
+}
+
+function zeichne(liste, wt) {
+  const html = liste.map(r => {
+    const pct = r.plaetze ? Math.round(r.belegt / r.plaetze * 100) : 0;
+    const zeilen = r.vorst.map(v => `
+      <div class="row">
+        <div class="zeit">${esc(v.zeit)}</div>
+        <div><div class="film">${esc(v.film)}</div><div class="saal">${esc(v.saal)}</div></div>
+        <div class="n">${v.fehler ? '<span>–</span>' : `<b>${fmt(v.belegt)}</b> <span>/ ${fmt(v.plaetze)}</span>`}</div>
+        <div class="bar"><i style="width:${v.plaetze ? (v.belegt / v.plaetze * 100).toFixed(1) : 0}%"></i></div>
+      </div>`).join('');
+    const hh = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    return `<section class="runde">
+      <div class="kopf">
+        <div><h2>${esc(r.name)}</h2><div class="fen">Beginn ${hh(r.von)}–${hh(r.bis)} Uhr</div></div>
+        <div class="zahl"><b>${fmt(r.belegt)}</b><span>${r.belegt === 1 ? 'Gast' : 'Gäste'} · ${fmt(r.plaetze)} Plätze · ${pct} %</span></div>
+      </div>
+      ${zeilen || '<div class="leer">Keine Vorstellungen in diesem Zeitraum.</div>'}
+    </section>`;
+  }).join('');
+  $('runden').innerHTML = html || '<section class="runde"><div class="leer">An diesem Tag keine Vorstellungen gefunden.</div></section>';
+}
+
+async function laden() {
+  const nr = ++laeuft, iso = tag, wt = wochentag(iso);
+  const d = new Date(iso + 'T12:00:00Z');
+  $('datum').textContent = `${TAGE[wt]}, ${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.`;
+  $('heute').disabled = iso === heuteISO();
+  $('akt').disabled = true; $('stand').textContent = 'Lade …';
+  try {
+    const alle = (await shows(iso)).map(s => {
+      const t = teile(new Date(s.beginning));
+      return { ...s, tagISO: `${t.year}-${t.month}-${t.day}`, m: min(+t.hour, +t.minute), zeit: `${t.hour}:${t.minute}` };
+    }).filter(s => s.tagISO === iso);
+    const we = wt === 5 || wt === 6 || wt === 0;
+    const liste = runden(wt).map(r => ({ ...r, vorst: alle.filter(s => s.m >= r.von && s.m <= r.bis) }))
+      .filter(r => !r.nurWE || we || r.vorst.length);
+    await Promise.all(liste.flatMap(r => r.vorst.map(async v => {
+      try { Object.assign(v, await sitze(v.urlSlug)); } catch (e) { v.fehler = true; v.belegt = 0; v.plaetze = 0; }
+    })));
+    if (nr !== laeuft) return;
+    for (const r of liste) {
+      r.vorst = r.vorst.map(v => ({ zeit: v.zeit, film: v.name, saal: (v.auditorium || {}).name || '', belegt: v.belegt, plaetze: v.plaetze, fehler: v.fehler }))
+        .sort((a, b) => a.zeit.localeCompare(b.zeit) || a.saal.localeCompare(b.saal, 'de', { numeric: true }));
+      r.belegt = r.vorst.reduce((s, v) => s + v.belegt, 0);
+      r.plaetze = r.vorst.reduce((s, v) => s + v.plaetze, 0);
+    }
+    zeichne(liste, wt);
+    const t = teile(new Date());
+    const fehlt = liste.some(r => r.vorst.some(v => v.fehler));
+    $('stand').textContent = `Stand: ${t.hour}:${t.minute} Uhr` + (fehlt ? ' · einzelne Säle nicht abrufbar' : '');
+  } catch (e) {
+    if (nr !== laeuft) return;
+    $('stand').textContent = 'Abruf fehlgeschlagen';
+    $('runden').innerHTML = `<section class="runde"><div class="fehler">${esc(e.message || 'Unbekannter Fehler')}. Bitte gleich noch einmal „Aktualisieren“ tippen.</div></section>`;
+  } finally {
+    if (nr === laeuft) $('akt').disabled = false;
+  }
+}
+
+$('akt').addEventListener('click', laden);
+$('zurueck').addEventListener('click', () => { tag = plusTage(tag, -1); laden(); });
+$('vor').addEventListener('click', () => { tag = plusTage(tag, 1); laden(); });
+$('heute').addEventListener('click', () => { tag = heuteISO(); laden(); });
+setInterval(() => { if (!document.hidden) laden(); }, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) laden(); });
+laden();
+}
+</script>
+</body>
+</html>
