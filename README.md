@@ -1,9 +1,10 @@
 # Kino Aurich – Saalbelegung
 
-Zählt die belegten Plätze der Abendvorstellungen im Kino Aurich.
+Zählt die belegten Plätze der Nachmittags- und Abendvorstellungen im Kino Aurich.
 
-- **1. Runde:** Beginn 18:30–21:00 Uhr (täglich)
-- **2. Runde:** Beginn 21:30–23:30 Uhr (Wochenende)
+- **Nachmittag:** Beginn Mo–Fr 15:30–18:00 Uhr, Sa+So 13:00–18:00 Uhr
+- **Abend 1. Runde:** Beginn 18:30–21:00 Uhr (täglich)
+- **Abend 2. Runde:** Beginn 21:30–23:30 Uhr (Wochenende)
 
 ```
 python3 kino_auslastung.py              # heute

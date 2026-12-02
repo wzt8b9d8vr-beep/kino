@@ -27,11 +27,16 @@ GRAPHQL = "https://next-live.kinoheld.de/graphql"
 SEATS = "https://www.kinoheld.de/ajax/getSeats"
 HERE = Path(__file__).resolve().parent
 
-# Vorstellungsrunden: (Name, frühester Beginn, spätester Beginn, nur Wochenende?)
-RUNDEN = [
-    ("1. Runde", time(18, 30), time(21, 0), False),
-    ("2. Runde", time(21, 30), time(23, 30), True),
-]
+def runden_fuer(datum):
+    """Vorstellungsrunden eines Tages: (Name, frühester Beginn, spätester Beginn, nur Wochenende?)."""
+    sa_so = datum.weekday() >= 5
+    return [
+        ("Nachmittag", time(13, 0) if sa_so else time(15, 30), time(18, 0), False),
+        ("Abend · 1. Runde", time(18, 30), time(21, 0), False),
+        ("Abend · 2. Runde", time(21, 30), time(23, 30), True),
+    ]
+
+
 WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
 
@@ -63,7 +68,7 @@ def auswerten(tag):
     wochenende = datum.weekday() >= 4  # Fr, Sa, So
     runden = []
     alle = shows_am(tag)
-    for name, von, bis, nur_we in RUNDEN:
+    for name, von, bis, nur_we in runden_fuer(datum):
         vorst = []
         for s in alle:
             beginn = datetime.fromisoformat(s["beginning"]).astimezone(TZ)
