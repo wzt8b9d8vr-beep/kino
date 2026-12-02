@@ -19,7 +19,13 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-se
 header{background:var(--red);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px);padding-bottom:28px}
 h1{font:800 clamp(30px,6vw,44px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
 .sub{font-size:17px;opacity:.95}
-.stand{margin-top:10px;font-size:14px;opacity:.85}
+.akt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:14px}
+.stand{font-size:14px;opacity:.9}
+#akt{font:700 16px Archivo,sans-serif;color:var(--red);background:#fff;border:0;border-radius:10px;min-height:44px;padding:0 20px;cursor:pointer}
+#akt:hover{background:#ffe9e2}
+#akt:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#akt:disabled{opacity:.7;cursor:default}
+.meld{margin-top:12px;background:rgba(255,255,255,.14);border-radius:10px;padding:10px 14px;font-size:15px}
 main{padding-block:24px 48px}
 .runde{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:20px;margin-bottom:20px}
 .kopf{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
@@ -45,11 +51,15 @@ main{padding-block:24px 48px}
 <header class="pad"><div class="wrap">
   <h1>Saalbelegung</h1>
   <div class="sub" id="datum"></div>
-  <div class="stand" id="stand"></div>
+  <div class="akt">
+    <div class="stand" id="stand"></div>
+    <button id="akt" type="button" hidden>Aktualisieren</button>
+  </div>
+  <div class="meld" id="meld" role="status" hidden></div>
 </div></header>
 <main class="pad"><div class="wrap">
   <div id="runden"></div>
-  <p class="hinweis">Gezählt werden die belegten Plätze im Saalplan bei kinoheld. Die Seite aktualisiert sich nicht von selbst. Für den neuesten Stand einfach Claude fragen.</p>
+  <p class="hinweis">Gezählt werden die belegten Plätze im Saalplan bei kinoheld. Die Zahlen werden nur beim Tippen auf „Aktualisieren“ (oder auf Nachfrage bei Claude) neu abgerufen. Das dauert ein bis drei Minuten.</p>
 </div></main>
 
 <script>
@@ -76,5 +86,43 @@ document.getElementById('runden').innerHTML = D.runden.map(r => {
     ${rows || '<div class="leer">Keine Vorstellungen in diesem Zeitraum.</div>'}
   </section>`;
 }).join('') || '<section class="runde"><div class="leer">Heute keine Vorstellungen gefunden.</div></section>';
+
+// Knopf: startet die geplante Aufgabe, die die Zahlen neu abruft und diese Seite neu veröffentlicht.
+const TRIGGER = 'trig_01Xx1UQmAaQPeaGj1qUSADwL', SERVER = 'Claude Code Remote', SPERRE = 3 * 60 * 1000;
+const btn = document.getElementById('akt'), meld = document.getElementById('meld');
+const zeige = t => { meld.textContent = t; meld.hidden = !t; };
+const lies = () => { try { return +localStorage.getItem('akt_ts') || 0; } catch (e) { return 0; } };
+const merk = () => { try { localStorage.setItem('akt_ts', String(Date.now())); } catch (e) {} };
+const laeuft = () => {
+  const rest = SPERRE - (Date.now() - lies());
+  if (rest > 0) {
+    btn.disabled = true; btn.textContent = 'Läuft …';
+    zeige('Die Zahlen werden gerade abgerufen. In ein bis drei Minuten erscheint der neue Stand, sonst die Seite neu laden.');
+    setTimeout(() => { btn.disabled = false; btn.textContent = 'Aktualisieren'; }, rest);
+    return true;
+  }
+  return false;
+};
+claude.use('mcp').then(mcp => {
+  if (!mcp) return;
+  btn.hidden = false;
+  laeuft();
+  btn.addEventListener('click', async () => {
+    if (laeuft()) return;
+    btn.disabled = true; btn.textContent = 'Starte …'; zeige('');
+    try {
+      await mcp.callTool(SERVER, 'fire_trigger', { trigger_id: TRIGGER });
+      merk(); laeuft();
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Aktualisieren';
+      const c = e && e.code;
+      if (c === 'not_in_manifest' || c === 'approval_required' || c === 'consent_required') zeige('Bitte den Zugriff auf „Claude Code Remote“ erlauben und noch einmal tippen.');
+      else if (c === 'server_not_connected' || c === 'needs_reauth') zeige('„Claude Code Remote“ ist nicht verbunden. In claude.ai unter Einstellungen → Connectors verbinden.');
+      else if (c === 'blocked_by_policy') zeige('Aktualisieren ist für dieses Konto gesperrt. Frag Claude im Chat nach dem neuen Stand.');
+      else if (c === 'server_unavailable' || c === 'upstream_error') zeige('Nicht sicher, ob es gestartet ist. Bitte zwei Minuten warten und die Seite neu laden, bevor du noch einmal tippst.');
+      else zeige('Hat nicht geklappt (' + (c || 'Fehler') + '). Frag Claude im Chat nach dem neuen Stand.');
+    }
+  });
+}).catch(() => {});
 }
 </script>
