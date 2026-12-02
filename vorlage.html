@@ -1,0 +1,80 @@
+<title>Kino Aurich Belegung</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a quick glance during a shift
+   IDEA cinema box-office board: rounds as big boards, shows like ticket rows
+   PICTURE the guest count per round, large, with one fill bar per show
+   COLOUR Kino Aurich red #a51e2b band, white ground, ink, seat orange #f2b96b for booked seats
+   TYPE Archivo 800 for figures + Inter
+   LAYOUT red band with title and stand; below that one block per round, rows stacked; identical on phone */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141012);--ink:light-dark(#1d1a1b,#f3eeee);--mut:light-dark(#6b6466,#a99fa1);--red:#a51e2b;--line:light-dark(#ece6e6,#2e2729);--seat:#f2b96b;--seat-free:light-dark(#f9e3c7,#3a2d22);--card:light-dark(#fff,#1c1719)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+header{background:var(--red);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px);padding-bottom:28px}
+h1{font:800 clamp(30px,6vw,44px)/1.05 Archivo,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.sub{font-size:17px;opacity:.95}
+.stand{margin-top:10px;font-size:14px;opacity:.85}
+main{padding-block:24px 48px}
+.runde{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:20px;margin-bottom:20px}
+.kopf{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.kopf h2{font:700 20px/1.2 Archivo,sans-serif;margin:0}
+.kopf .fen{color:var(--mut);font-size:14px}
+.zahl{text-align:right}
+.zahl b{display:block;font:800 clamp(48px,11vw,72px)/1 Archivo,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.zahl span{color:var(--mut);font-size:14px;white-space:nowrap}
+.row{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:4px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0;padding-bottom:0}
+.zeit{font:700 18px Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.film{font-weight:600;line-height:1.3}
+.saal{color:var(--mut);font-size:14px}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.n b{font:800 22px Archivo,sans-serif}
+.n span{color:var(--mut);font-size:13px}
+.bar{grid-column:2/4;height:8px;border-radius:4px;background:var(--seat-free);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--seat);border-radius:4px}
+.leer{color:var(--mut);padding-top:14px}
+.hinweis{color:var(--mut);font-size:14px;margin-top:8px}
+</style>
+
+<header class="pad"><div class="wrap">
+  <h1>Saalbelegung</h1>
+  <div class="sub" id="datum"></div>
+  <div class="stand" id="stand"></div>
+</div></header>
+<main class="pad"><div class="wrap">
+  <div id="runden"></div>
+  <p class="hinweis">Gezählt werden die belegten Plätze im Saalplan bei kinoheld. Die Seite aktualisiert sich nicht von selbst. Für den neuesten Stand einfach Claude fragen.</p>
+</div></main>
+
+<script>
+{
+const D = /*DATEN*/null;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => n.toLocaleString('de-DE');
+document.getElementById('datum').textContent = D.datum_text;
+document.getElementById('stand').textContent = 'Stand: ' + D.stand;
+document.getElementById('runden').innerHTML = D.runden.map(r => {
+  const pct = r.plaetze ? Math.round(r.belegt / r.plaetze * 100) : 0;
+  const rows = r.vorstellungen.map(v => `
+    <div class="row">
+      <div class="zeit">${esc(v.zeit)}</div>
+      <div><div class="film">${esc(v.film)}</div><div class="saal">${esc(v.saal)}</div></div>
+      <div class="n"><b>${fmt(v.belegt)}</b> <span>/ ${fmt(v.plaetze)}</span></div>
+      <div class="bar"><i style="width:${v.plaetze ? (v.belegt / v.plaetze * 100).toFixed(1) : 0}%"></i></div>
+    </div>`).join('');
+  return `<section class="runde">
+    <div class="kopf">
+      <div><h2>${esc(r.name)}</h2><div class="fen">Beginn ${esc(r.fenster)}</div></div>
+      <div class="zahl"><b>${fmt(r.belegt)}</b><span>${r.belegt === 1 ? 'Gast' : 'Gäste'} · ${fmt(r.plaetze)} Plätze · ${pct} %</span></div>
+    </div>
+    ${rows || '<div class="leer">Keine Vorstellungen in diesem Zeitraum.</div>'}
+  </section>`;
+}).join('') || '<section class="runde"><div class="leer">Heute keine Abendvorstellungen gefunden.</div></section>';
+}
+</script>
