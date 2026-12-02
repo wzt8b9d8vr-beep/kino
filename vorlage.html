@@ -59,7 +59,7 @@ main{padding-block:24px 48px}
 </div></header>
 <main class="pad"><div class="wrap">
   <div id="runden"></div>
-  <p class="hinweis">Gezählt werden die belegten Plätze im Saalplan bei kinoheld. Die Zahlen werden nur beim Tippen auf „Aktualisieren“ (oder auf Nachfrage bei Claude) neu abgerufen. Das dauert ein bis drei Minuten.</p>
+  <p class="hinweis">Gezählt werden die belegten Plätze im Saalplan bei kinoheld. Die Zahlen werden nicht live angezeigt, sondern zum oben genannten Stand abgerufen.</p>
 </div></main>
 
 <script>
@@ -103,8 +103,10 @@ const laeuft = () => {
   }
   return false;
 };
-claude.use('mcp').then(mcp => {
-  if (!mcp) return;
+// Nur die Besitzerin bzw. der Besitzer kann die Aufgabe starten; andere sehen nur die Zahlen.
+Promise.all([claude.use('mcp'), claude.use('user')]).then(async ([mcp, user]) => {
+  const owner = user ? await user.isOwner().catch(() => false) : false;
+  if (!mcp || !owner) return;
   btn.hidden = false;
   laeuft();
   btn.addEventListener('click', async () => {
